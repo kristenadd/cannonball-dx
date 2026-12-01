@@ -10,6 +10,7 @@
 #include "engine/ocrash.hpp"
 #include "engine/oferrari.hpp"
 #include "engine/oinitengine.hpp"
+#include "sdl2/touch_controls.hpp"
 
 // Gamepad rumble is intentionally independent from wheel force feedback.
 // Keep the enable state separate from the configured rumble strength so users
@@ -79,6 +80,16 @@ namespace gamepad_rumble
         Uint16 high_frequency,
         Uint32 duration_ms)
     {
+#if CB_IOS
+        // Touch play: the iPhone's Taptic Engine stands in for the pad's motors.
+        if (cb_touch::active())
+        {
+            cb_touch::haptics_rumble(
+                duration_ms ? low_frequency / 65535.0f : 0.0f,
+                duration_ms ? high_frequency / 65535.0f : 0.0f);
+            return 0;
+        }
+#endif
         int result = SDL_GameControllerRumble(
             controller, low_frequency, high_frequency, duration_ms);
 

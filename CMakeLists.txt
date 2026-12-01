@@ -1057,7 +1057,12 @@ if(CB_APPLE_MOBILE)
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "7")
     else()
         # UIScene lifecycle adoption for SDL2 (required on iOS 27+).
-        set(_cb_platform_sources "${CMAKE_SOURCE_DIR}/platform/ios/ios_scene.mm")
+        set(_cb_platform_sources
+            "${CMAKE_SOURCE_DIR}/platform/ios/ios_scene.mm"
+            # Touch controls (shown while no game controller is connected).
+            "${main_cpp_base}/sdl2/touch_controls.cpp"
+            "${CMAKE_SOURCE_DIR}/platform/ios/touch_ios.mm")
+        target_link_libraries(cannonball-dx PRIVATE "-framework CoreHaptics")
         set(_cb_info_plist "${CMAKE_SOURCE_DIR}/platform/ios/Info.plist.in")
         set_target_properties(cannonball-dx PROPERTIES
             XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "${CB_IOS_DEPLOYMENT_TARGET}"

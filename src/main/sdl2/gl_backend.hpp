@@ -16,6 +16,7 @@
 
 #include <SDL.h>
 #include "gl_platform.hpp"
+#include "touch_controls.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -656,6 +657,15 @@ inline void set_overlay_rect_pixels(int x, int y, int w, int h){
 inline void clear_overlay_rect(){ G.useOverlayDstRect = false; }
 
 inline void draw(bool useOffscreen, bool drawOverlay) {
+#if CB_IOS
+    // The touch controls may sit outside the game image: clear the whole
+    // backbuffer so they don't pile up there frame after frame.
+    if (cb_touch::active()) {
+        glBindFramebuffer(GL_FRAMEBUFFER, G.defaultFbo);
+        glClearColor(0.f, 0.f, 0.f, 1.f);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+#endif
     // --- Pass A: draw game texture ---
     if (useOffscreen && G.fbo) {
         // 1) game -> offscreen
@@ -788,6 +798,15 @@ inline void set_swap_interval(int interval){
 
 // Present the backbuffer (swap)
 inline void present(){
+#if CB_IOS
+    // iPhone / iPad touch controls, over the finished frame.
+    if (G.window) {
+        int w = 0, h = 0;
+        SDL_GL_GetDrawableSize(G.window, &w, &h);
+        glBindFramebuffer(GL_FRAMEBUFFER, G.defaultFbo);
+        cb_touch::draw(w, h);
+    }
+#endif
     if (G.window) SDL_GL_SwapWindow(G.window);
 }
 

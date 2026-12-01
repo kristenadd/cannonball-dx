@@ -67,7 +67,23 @@ Controls
   Access button, so on iOS the Select / Create / Share (Back) button also
   opens the menu. It still inserts a coin too, which doesn't matter in Free
   Play.
-- Tapping the screen opens the menu.
+- Touch controls (iPhone and iPad) show while no game controller is
+  connected, in the style of the outrun2-decomp iOS port:
+    - Race (car driving in, countdown, race): steering arrows on the left,
+      brake and gas pedals on the right, gear down / up above the brake
+      (hidden with automatic gears), change view bottom left, menu and pause
+      top right. Opaque during the countdown, translucent once the race runs.
+    - Everywhere else (main menu, settings, attract mode, music select, name
+      entry): a joystick on the left (D-pad; held, it repeats) and the face
+      buttons on the right: Cross = Start / Accept, Circle = Back, Square =
+      change view (game mode in music select), Triangle = Menu, and a small
+      gear button above them (LOW / HI: the car's colour in music select).
+      Elsewhere on the screen a swipe is a D-pad press and a tap is Cross.
+    - On iPhone, the game's rumble plays on the Taptic Engine and presses give
+      a light tick (the rumble setting; 0 turns it off).
+  With a controller connected they hide, and tapping the screen opens the
+  menu. CB_IOS_TOUCH=0 turns them off, =2 shows them with a controller too
+  (testing: the Simulator usually sees the Mac's controller).
 - The app always starts on the main menu (menu.enabled is forced on). Other
   platforms default to starting in attract mode.
 - iOS apps don't quit themselves: the menu has no Exit entry, and the Exit
@@ -118,7 +134,6 @@ How the port works
 
 Known limitations
 -----------------
-- No touch controls yet.
 - Rendering is at point resolution (not the full Retina pixel resolution),
   then scaled up by iOS.
 - visionOS has no OpenGL ES and will need a Metal (or ANGLE) renderer.

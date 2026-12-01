@@ -24,6 +24,8 @@
 #include "sdl2/timer.hpp"
 #include "sdl2/gl_backend.hpp"   // glb::get_swap_interval
 #include "sdl2/input.hpp"
+#include "sdl2/touch_controls.hpp"
+#include "engine/ostats.hpp"
 #include "sdl2/display_utils.hpp"
 
 #include "video.hpp"
@@ -296,6 +298,15 @@ static void show_rom_load_error()
     SDL_Quit();
 }
 
+static bool touch_controls_active()
+{
+#if CB_IOS
+    return cb_touch::active();
+#else
+    return false;
+#endif
+}
+
 static void process_events(void)
 {
     SDL_Event event;
@@ -347,13 +358,16 @@ static void process_events(void)
                 break;
 
 #if CB_APPLE_MOBILE
-            // No touch controls yet: tapping the screen opens the menu.
+            // Without touch controls (visionOS, a controller connected, or
+            // CB_IOS_TOUCH=0), tapping the screen opens the menu.
             case SDL_FINGERDOWN:
-                input.set_menu_request(true);
+                if (!touch_controls_active())
+                    input.set_menu_request(true);
                 break;
 
             case SDL_FINGERUP:
-                input.set_menu_request(false);
+                if (!touch_controls_active())
+                    input.set_menu_request(false);
                 break;
 #endif
 
@@ -377,6 +391,43 @@ static void process_events(void)
     }
 }
 
+#if CB_IOS
+// iPhone / iPad touch controls (sdl2/touch_controls.hpp): shown while no game
+// controller is connected, and read once per game tick into the game's inputs.
+static bool game_controller_connected()
+{
+    for (int i = 0, n = SDL_NumJoysticks(); i < n; ++i)
+        if (SDL_IsGameController(i))
+            return true;
+    return false;
+}
+
+static void touch_controls_tick()
+{
+    cb_touch::set_controller_connected(game_controller_connected());
+
+    cb_touch::GameState gs;
+    if (cannonball::state == STATE_GAME)
+    {
+        const int g = outrun.game_state;
+        // The car driving in, the countdown and the race; everything else
+        // (attract mode, music select, the map, name entry) uses the menu pad.
+        gs.layout = (g >= GS_INIT_GAME && g <= GS_INGAME) ? cb_touch::Layout::Race
+                                                          : cb_touch::Layout::Menu;
+        gs.racing = g == GS_INGAME;
+    }
+    else if (cannonball::state == STATE_MENU)
+    {
+        gs.layout = cb_touch::Layout::Menu;
+    }
+    gs.gear_mode = config.controls.gear;
+    gs.gear_high = oinputs.gear;
+    gs.haptics = config.controls.rumble > 0.0f;
+    gs.need_coin = cannonball::state == STATE_GAME && !config.engine.freeplay && !ostats.credits;
+    input.set_touch_keys(cb_touch::sample(gs));
+}
+#endif
+
 static void tick()
 {
     frame++;
@@ -386,6 +437,10 @@ static void tick()
     tick_frame = (frame % core_divisor) == 0;
 
     process_events();
+#if CB_IOS
+    if (tick_frame)
+        touch_controls_tick();
+#endif
 
     // A real cross-monitor move is detected by the renderer, but config.xml
     // belongs to the main thread. Persist only the latest queued destination.

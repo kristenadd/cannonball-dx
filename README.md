@@ -116,7 +116,7 @@ CannonBall already included steering-wheel force feedback. CannonBall DX **exten
 
 ### Builds and runs (early port)
 
-- **iOS / iPadOS 15+**: runs in the Simulator; playable with a game controller or keyboard. There are no touch controls yet. See `docs/Compiling-On-iOS.txt`.
+- **iOS / iPadOS 15+**: runs in the Simulator; playable with touch controls, a game controller or a keyboard. See `docs/Compiling-On-iOS.txt`.
 - **visionOS 2+ (Apple Vision Pro)**: runs as a window shaped to the selected aspect ratio, with optional stereoscopic 3D depth layers, via SDL3 and sdl2-compat; tested in the simulator. See `docs/Compiling-On-visionOS.txt`.
 - **macOS 14+ on Apple silicon**: builds natively and runs as a `.app`. Wheels and force feedback are untested. See `docs/Compiling-On-macOS.txt`.
 

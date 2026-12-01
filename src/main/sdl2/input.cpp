@@ -1869,6 +1869,20 @@ void Input::set_rumble(bool enable, float strength, int mode)
 {
     static bool blocked_by_input_mode = false;
 
+#if CB_IOS
+    // Touch play (no controller): the game's rumble mixer drives the iPhone's
+    // Taptic Engine through gamepad_rumble::write_rumble.
+    if (cb_touch::active())
+    {
+        if (!gamepad_rumble::enabled || strength <= 0.0f ||
+            cannonball::state != cannonball::STATE_GAME)
+            cb_touch::haptics_rumble(0.0f, 0.0f);
+        else
+            gamepad_rumble::dispatch(nullptr, 0, 0, 45);
+        return;
+    }
+#endif
+
     // GAMEPAD rumble is mutually exclusive with wheel mode. Stop it once when
     // the mode changes, then leave the controller motors untouched until the
     // user selects GAMEPAD again.

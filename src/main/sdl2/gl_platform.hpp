@@ -35,9 +35,9 @@
 
 // Internal format for the 16-bit (RGB555 + 1-bit alpha) game texture.
 // OpenGL ES 2.0 requires internalformat == format, and the iOS driver enforces
-// it (a sized GL_RGB5_A1 fails and leaves the screen black). Other drivers
+// it (a sized GL_RGB5_A1 fails and leaves the screen black), as do Android's. Other drivers
 // accept the sized format, so keep their tested behaviour unchanged.
-#if CB_IOS
+#if CB_IOS || defined(__ANDROID__)
     #define CB_GL_RGB5_A1_INTERNAL GL_RGBA
 #else
     #define CB_GL_RGB5_A1_INTERNAL GL_RGB5_A1

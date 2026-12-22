@@ -1,0 +1,92 @@
+{
+  "title": "Out Run",
+  "subtitle": "Sega · 1986 · native port",
+  "order": 1,
+  "logo": "outrun.png",
+  "launcher": "app",
+  "vars": {
+    "package": "io.github.cannonballdx"
+  },
+  "launch": {
+    "activity": ".CannonBallActivity",
+    "extras": {
+      "difficulty": "${difficulty}",
+      "free_play": "${free_play}",
+      "timer": "${timer}",
+      "transmission": "${transmission}"
+    },
+    "flags": [
+      "clear_task"
+    ]
+  },
+  "options": [
+    {
+      "id": "difficulty",
+      "label": "Difficulty",
+      "default": "normal",
+      "values": [
+        {
+          "label": "Easy",
+          "value": "easy"
+        },
+        {
+          "label": "Normal",
+          "value": "normal"
+        },
+        {
+          "label": "Hard",
+          "value": "hard"
+        },
+        {
+          "label": "Hardest",
+          "value": "hardest"
+        }
+      ]
+    },
+    {
+      "id": "free_play",
+      "label": "Free play",
+      "default": "1",
+      "values": [
+        {
+          "label": "On",
+          "value": "1"
+        },
+        {
+          "label": "Off",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "id": "timer",
+      "label": "Timer",
+      "default": "1",
+      "values": [
+        {
+          "label": "On",
+          "value": "1"
+        },
+        {
+          "label": "Off",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "id": "transmission",
+      "label": "Transmission",
+      "default": "manual",
+      "values": [
+        {
+          "label": "Manual",
+          "value": "manual"
+        },
+        {
+          "label": "Automatic",
+          "value": "auto"
+        }
+      ]
+    }
+  ]
+}

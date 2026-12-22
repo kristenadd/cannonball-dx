@@ -257,18 +257,19 @@ public:
     // (iOS: controller Select/Create and screen taps).
     void set_menu_request(bool is_pressed) { set_key_state(MENU, is_pressed); }
 
-    // iOS touch controls: the inputs they hold, as a bit mask (1u << presses).
-    // Only the bits that change are applied, so other devices keep theirs.
-    void set_touch_keys(uint32_t mask)
+    // Controls read outside SDL (iOS touch controls, the Android cabinet): the
+    // inputs they hold, as a bit mask (1u << presses). Only the bits that
+    // change are applied, so other devices keep theirs.
+    void set_external_keys(uint32_t mask)
     {
-        const uint32_t changed = mask ^ touch_keys;
+        const uint32_t changed = mask ^ external_keys;
         for (int p = 0; p < 20; ++p)
             if (changed & (1u << p))
                 set_key_state(p, (mask & (1u << p)) != 0);
-        touch_keys = mask;
+        external_keys = mask;
     }
 private:
-    uint32_t touch_keys = 0;
+    uint32_t external_keys = 0;
 public:
 private:
 

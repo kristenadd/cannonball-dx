@@ -118,6 +118,7 @@ CannonBall already included steering-wheel force feedback. CannonBall DX **exten
 
 - **iOS / iPadOS 15+**: runs in the Simulator; playable with touch controls, a game controller or a keyboard. See `docs/Compiling-On-iOS.txt`.
 - **visionOS 2+ (Apple Vision Pro)**: runs as a window shaped to the selected aspect ratio, with optional stereoscopic 3D depth layers, via SDL3 and sdl2-compat; tested in the simulator. See `docs/Compiling-On-visionOS.txt`.
+- **Android (Arcade1Up Ridge Racer cabinet)**: 32-bit ARM APK that uses the cabinet's wheel, pedals, shifter and buttons, or a keyboard. See `docs/Compiling-On-Android.txt`.
 - **macOS 14+ on Apple silicon**: builds natively and runs as a `.app`. Wheels and force feedback are untested. See `docs/Compiling-On-macOS.txt`.
 
 ### Not tested with CannonBall DX
@@ -417,6 +418,14 @@ cmake --build build-macos
 ```
 
 This produces a self-contained `build-macos/CannonBall DX.app`, with its libraries bundled, so it runs on Macs without Homebrew. Put `outrun.zip` in `~/Library/Application Support/CannonBall DX/roms/` (the app creates this folder on first launch). See `docs/Compiling-On-macOS.txt` for details.
+
+### Android
+
+```bash
+platform/android/build.sh
+```
+
+This produces `build-android/CannonBallDX.apk`. See `docs/Compiling-On-Android.txt` for installing it, its launch options and its controls.
 
 ### iOS / iPadOS
 

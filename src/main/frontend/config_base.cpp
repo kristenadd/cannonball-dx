@@ -242,8 +242,8 @@ void Config::load()
     {
         video.mode = video_settings_t::MODE_FULL;
     }
-#if CB_APPLE_MOBILE
-    // iOS fills the screen and visionOS fills its window; there are no
+#if CB_APPLE_MOBILE || defined(__ANDROID__)
+    // iOS and Android fill the screen and visionOS fills its window; there are no
     // display modes. (The fullscreen path keeps the aspect within the area.)
     video.mode = video_settings_t::MODE_FULL;
 #endif
@@ -317,7 +317,11 @@ void Config::load()
     sound.fix_samples = cfg.get_int("sound.fix_samples", 1);
     sound.music_timer = cfg.get_int("sound.music_timer", 0);
     // JJP - allow either standard 8ms audio callbacks, or a slower 16ms rate (required with WSL2)
+#ifdef __ANDROID__
+    sound.callback_rate   = cfg.get_int("sound.callback_rate",1); // Android's mixer takes about 21ms at a time
+#else
     sound.callback_rate   = cfg.get_int("sound.callback_rate",0);
+#endif
     // Index of SDL playback device to request, -1 for default
     sound.playback_device = cfg.get_int("sound.playback_device", -1);
     // Stable device name. This survives SDL/Windows enumeration-order changes.

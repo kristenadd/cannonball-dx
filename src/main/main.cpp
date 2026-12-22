@@ -27,6 +27,10 @@
 #include "sdl2/touch_controls.hpp"
 #include "engine/ostats.hpp"
 #include "sdl2/display_utils.hpp"
+#ifdef __ANDROID__
+#include <android/log.h>
+#include "android/cabinet.hpp"
+#endif
 
 #include "video.hpp"
 
@@ -91,7 +95,7 @@ static uint32_t perf_end_frame = 0;
 // In that scenario, systemd should restart cannonball. Watchdog is there to catch code or system
 // lock-up.
 // ------------------------------------------------------------------------------------------------
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
   #include <signal.h>
   #include <sys/ioctl.h>
   #include <linux/watchdog.h>
@@ -142,7 +146,7 @@ static uint32_t perf_end_frame = 0;
 // ------------------------------------------------------------------------------------------------
 // Diagnostics - displays info on crash
 // ------------------------------------------------------------------------------------------------
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     #include <execinfo.h>
     #include <signal.h>
     #include <unistd.h>
@@ -258,6 +262,9 @@ static void show_rom_load_error()
 #if CB_APPLE_MOBILE
         "Add outrun.zip to this app's folder in the Files app (On My iPhone, iPad or Apple Vision Pro), then reopen the app. "
         "See roms.txt there for details. Please use ROM data you legally own.";
+#elif defined(__ANDROID__)
+        "Copy outrun.zip to Android/data/io.github.cannonballdx/files/roms on the device's internal storage, "
+        "then start the game again. Please use ROM data you legally own.";
 #else
         "See roms/roms.txt for details. Please use ROM data you legally own.";
 #endif
@@ -424,7 +431,7 @@ static void touch_controls_tick()
     gs.gear_high = oinputs.gear;
     gs.haptics = config.controls.rumble > 0.0f;
     gs.need_coin = cannonball::state == STATE_GAME && !config.engine.freeplay && !ostats.credits;
-    input.set_touch_keys(cb_touch::sample(gs));
+    input.set_external_keys(cb_touch::sample(gs));
 }
 #endif
 
@@ -436,7 +443,9 @@ static void tick()
     const int core_divisor = std::max(1, config.fps / 30);
     tick_frame = (frame % core_divisor) == 0;
 
+#ifndef __ANDROID__   // main_loop() does it: SDL needs the thread that owns the window
     process_events();
+#endif
 #if CB_IOS
     if (tick_frame)
         touch_controls_tick();
@@ -453,6 +462,9 @@ static void tick()
     }
 
     if (tick_frame) {
+#ifdef __ANDROID__
+        cabinet::tick();
+#endif
         oinputs.tick();           // Do Controls
 
         const bool gear_before = oinputs.gear;
@@ -655,7 +667,7 @@ static void tick()
 }
 
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -668,7 +680,7 @@ static void play_stats_and_watchdog_updater() {
     // and we don't want to hold up the game engine.
     // Also kicks system watchdog when compiled for Linux
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     // Open the watchdog device. Note - device name is defined in globals.hpp
     g_watchdog_fd = open(SYSTEM_WATCHDOG, O_WRONLY);
     if (g_watchdog_fd < 0) {
@@ -697,7 +709,7 @@ static void play_stats_and_watchdog_updater() {
         }
         SDL_Delay(500); // wait 0.5 seconds before next check
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
         // Kick the watchdog device if it's open.
         if (g_watchdog_fd >= 0) {
             if (write(g_watchdog_fd, "\0", 1) < 0) {
@@ -706,7 +718,7 @@ static void play_stats_and_watchdog_updater() {
         }
 #endif
     }
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     // Disable the watchdog on exit.
     cleanup_watchdog();
 #endif
@@ -755,8 +767,8 @@ void pin_thread_to_core(std::thread& t, int core_id) {
         std::cerr << "Error setting affinity for thread to core: "
                   << "CannonBall DX does not support thread pinning on Windows" << "\n";
     return;
-#elif defined(__APPLE__)
-    // macOS has no hard CPU affinity API; the scheduler places threads itself.
+#elif defined(__APPLE__) || defined(__ANDROID__)
+    // macOS and older Androids have no pthread affinity API; the scheduler places threads itself.
     (void)t; (void)core_id;
     return;
 #else
@@ -905,6 +917,10 @@ static int main_loop() {
         }
         #endif
 
+#ifdef __ANDROID__
+        process_events();     // the workers are idle here
+#endif
+
         frameCounter++;
         auto now = std::chrono::steady_clock::now();
 
@@ -1051,6 +1067,58 @@ static int main_loop() {
 }
 
 
+// Game settings given on the command line. They replace the ones from config.xml.
+struct launch_options_t
+{
+    int difficulty = -1;    // 0-3: EASY to HARDEST
+    int freeplay   = -1;    // 0 or 1
+    int timer      = -1;    // 0 or 1
+    int automatic  = -1;    // 0 = manual, 1 = automatic
+};
+static launch_options_t launch_options;
+
+static void apply_launch_options()
+{
+    if (launch_options.difficulty >= 0) {
+        // The arcade board's two DIP settings: time allowed and traffic.
+        config.engine.dip_time        = launch_options.difficulty;
+        config.engine.dip_traffic     = launch_options.difficulty;
+        config.engine.disable_traffic = false;
+    }
+    if (launch_options.freeplay >= 0)
+        config.engine.freeplay = launch_options.freeplay != 0;
+    if (launch_options.timer >= 0)
+        config.engine.freeze_timer = launch_options.timer == 0;
+    if (launch_options.automatic == 1)
+        config.controls.gear = controls_settings_t::GEAR_AUTO;
+#ifdef __ANDROID__
+    else    // the cabinet's lever springs back: one way for low, the other for high
+        config.controls.gear = controls_settings_t::GEAR_SEPARATE;
+#else
+    else if (launch_options.automatic == 0 && config.controls.gear == controls_settings_t::GEAR_AUTO)
+        config.controls.gear = controls_settings_t::GEAR_SEPARATE;
+#endif
+}
+
+// The position of value in names, or -1 (with a message) if it isn't there.
+static int parse_choice(const char* option, const char* value, std::initializer_list<const char*> names)
+{
+    int index = 0;
+    for (const char* name : names) {
+        if (SDL_strcasecmp(value, name) == 0)
+            return index;
+        ++index;
+    }
+    std::cerr << option << ": unknown value '" << value << "' ignored.\n";
+    return -1;
+}
+
+static int parse_on_off(const char* option, const char* value)
+{
+    const int choice = parse_choice(option, value, { "off", "on", "0", "1", "false", "true" });
+    return choice < 0 ? choice : choice & 1;
+}
+
 // Very (very) simple command line parser.
 // Returns true if everything is ok to proceed with launching the game engine.
 static bool parse_command_line(int argc, char* argv[]) {
@@ -1094,6 +1162,18 @@ static bool parse_command_line(int argc, char* argv[]) {
             cannonball::singlecore_mode = true;
             std::cout << "Using single-core mode.\n";
         }
+        else if (strcmp(argv[i], "-difficulty") == 0 && i+1 < argc) {
+            launch_options.difficulty = parse_choice(argv[i], argv[i+1], { "easy", "normal", "hard", "hardest" });
+        }
+        else if (strcmp(argv[i], "-freeplay") == 0 && i+1 < argc) {
+            launch_options.freeplay = parse_on_off(argv[i], argv[i+1]);
+        }
+        else if (strcmp(argv[i], "-timer") == 0 && i+1 < argc) {
+            launch_options.timer = parse_on_off(argv[i], argv[i+1]);
+        }
+        else if (strcmp(argv[i], "-transmission") == 0 && i+1 < argc) {
+            launch_options.automatic = parse_choice(argv[i], argv[i+1], { "manual", "auto" });
+        }
         else if (strcmp(argv[i], "-perftest") == 0) {
             cannonball::perftest = true;
             std::cout << "Running in performance test mode.\n";
@@ -1114,6 +1194,10 @@ static bool parse_command_line(int argc, char* argv[]) {
                          "-t x                 : Number of game threads (1-4)\n" <<
                          "-x                   : Disable single-core RaspberryPi board detection\n" <<
                          "-1                   : Use single-core mode\n" <<
+                         "-difficulty x        : easy, normal, hard or hardest (time allowed and traffic)\n" <<
+                         "-freeplay on|off     : Free play, or coins needed\n" <<
+                         "-timer on|off        : Race against the clock, or without it\n" <<
+                         "-transmission x      : manual or auto\n" <<
                          "-perftest            : Assess max frame rate possible on this platform\n\n" <<
                          "CannonBall DX man page is in the docs folder. Open it with 'man -l docs/cannonball-dx.6'" << std::endl;
             _Exit(0);
@@ -1186,12 +1270,48 @@ static void apple_prepare_working_directory()
 }
 #endif
 
+#ifdef __ANDROID__
+// Run from the app's own folder on shared storage, which needs no permission:
+// config.xml, scores, roms/ and res/ (unpacked there by CannonBallActivity).
+static void android_prepare_working_directory()
+{
+    const char* folder = SDL_AndroidGetExternalStoragePath();
+    if (!folder || chdir(folder) != 0)
+        std::cerr << "Unable to use data folder " << (folder ? folder : "(none)") << std::endl;
+    else
+        std::cout << "Data folder: " << folder << std::endl;
+}
+
+// Send stdout and stderr to the Android log (adb logcat -s CannonBall).
+static void android_log_output()
+{
+    static int ends[2];
+    if (pipe(ends) != 0)
+        return;
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+    setvbuf(stderr, nullptr, _IOLBF, 0);
+    dup2(ends[1], STDOUT_FILENO);
+    dup2(ends[1], STDERR_FILENO);
+    std::thread([] {
+        if (FILE* lines = fdopen(ends[0], "r")) {
+            char line[1024];
+            while (fgets(line, sizeof(line), lines))
+                __android_log_write(ANDROID_LOG_INFO, "CannonBall", line);
+        }
+    }).detach();
+}
+#endif
+
 int main(int argc, char* argv[]) {
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     install_segv_handler();
 #endif
 #ifdef __APPLE__
     apple_prepare_working_directory();
+#endif
+#ifdef __ANDROID__
+    android_log_output();
+    android_prepare_working_directory();
 #endif
 #if CB_IOS
     // The game image is landscape-only.
@@ -1216,6 +1336,7 @@ int main(int argc, char* argv[]) {
         config.load();
 
         std::cout << "DEBUG: AFTER CONFIG LOAD" << std::endl;
+        apply_launch_options();
 
         if (!roms.load_revb_roms(config.sound.fix_samples)) {
             show_rom_load_error();
@@ -1263,7 +1384,7 @@ int main(int argc, char* argv[]) {
     // Initialize timer and video systems
     // On Linux with RPi4 in desktop environment, x11 is default but will cap full-screen to 30fps with vsync enabled.
     // Wayland allows 60fps full-screen.
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     //SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland");
     //#define SDL_HINT_QTWAYLAND_WINDOW_FLAGS "StaysOnTop BypassWindowManager"
     SDL_SetHint(SDL_HINT_QTWAYLAND_WINDOW_FLAGS,
@@ -1275,8 +1396,14 @@ int main(int argc, char* argv[]) {
 #endif
     SDL_SetHint(SDL_HINT_APP_NAME, CB_APP_NAME);
     //SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "1");
-    if (SDL_Init(   SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER |
-                    SDL_INIT_HAPTIC | SDL_INIT_EVENTS) == -1) {
+#ifdef __ANDROID__
+    // No joysticks: the controls are a keyboard and the cabinet's own.
+    const Uint32 subsystems = SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_EVENTS;
+#else
+    const Uint32 subsystems = SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER |
+                              SDL_INIT_HAPTIC | SDL_INIT_EVENTS;
+#endif
+    if (SDL_Init(subsystems) == -1) {
         std::cerr << "SDL Initialization Failed: " << SDL_GetError() << std::endl;
         return 1;
     }
@@ -1314,6 +1441,10 @@ int main(int argc, char* argv[]) {
     input.scan_joysticks();
     input.restore_axis_bindings();
     input.sync_bound_axes();
+#ifdef __ANDROID__
+    cabinet::start();
+    config.controls.haptic = 0;     // no SDL or evdev force feedback device
+#endif
 
     // Regardless to rumble, if haptic is enabled in config.xml, this is handled via ffeedback.cpp using either
     // DirectX (Windows) or /dev/input/event on Linux. This also includes control of real cabinet hardware via
@@ -1344,7 +1475,7 @@ int main(int argc, char* argv[]) {
     menu->populate();
 
     // start the game threads
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
     register_watchdog_signal_handlers();
 #endif
     std::thread stats(play_stats_and_watchdog_updater); // Play stats file updater thread
@@ -1361,6 +1492,10 @@ int main(int argc, char* argv[]) {
     // Wait for threads to finish
     //sound.join();
     stats.join();
+#ifdef __ANDROID__
+    // Returning lets SDL finish the activity, which then ends the process.
+    return exit_code;
+#endif
     quit_func(exit_code);
 
     // Never Reached

@@ -1305,6 +1305,7 @@ void Input::capture_raw_axis_motion(
 
 void Input::handle_key_down(SDL_Keysym* keysym)
 {
+#ifndef __ANDROID__   // always full screen there
     if (is_display_toggle(keysym))
     {
         if (display_toggle_key == SDLK_UNKNOWN)
@@ -1314,6 +1315,7 @@ void Input::handle_key_down(SDL_Keysym* keysym)
         }
         return;
     }
+#endif
 
     if (cannonball::state == cannonball::STATE_GAME &&
         keysym->sym == config.system_action_key(Config::SYSTEM_ACTION_EXIT))

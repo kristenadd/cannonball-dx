@@ -29,7 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 #include <libudev.h>
 #endif
 #include <fcntl.h>
@@ -349,7 +349,7 @@ void Input::open_joy()
                     // printf("Product ID: 0x%04x\n", product);
                 }
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
                 // Next, try and find the device via udev
                 // Create a new udev context.
                 struct udev* udev = udev_new();

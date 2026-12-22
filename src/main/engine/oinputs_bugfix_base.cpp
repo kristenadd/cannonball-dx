@@ -13,6 +13,9 @@
 #include "engine/ocrash.hpp"
 #include "engine/oinputs.hpp"
 #include "engine/ostats.hpp"
+#ifdef __ANDROID__
+#include "android/cabinet.hpp"
+#endif
 
 OInputs oinputs;
 
@@ -60,6 +63,13 @@ void OInputs::tick()
     // a button/HAT, while keyboard bindings are inherently digital.
     input.analog = 1;
 
+#ifdef __ANDROID__
+    // Only the cabinet's wheel steers: Left/Right keys never do. The keyboard
+    // still works the pedals, next to the cabinet's own.
+    input_steering = input.a_wheel;
+    const bool accel_axis = cabinet::present();
+    const bool brake_axis = cabinet::present();
+#else
     auto has_active_axis = [&](int target, int legacy_slot)
     {
         bool target_has_matrix_binding = false;
@@ -158,6 +168,7 @@ void OInputs::tick()
     {
         digital_steering();
     }
+#endif // __ANDROID__
 
     auto update_pedal = [&](bool axis_active,
                             Input::presses digital_input,

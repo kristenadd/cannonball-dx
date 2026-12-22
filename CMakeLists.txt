@@ -89,8 +89,8 @@ option(PROFILE_WITH_CALLGRIND  "Reduce inlining for cleaner callgrind graphs" OF
 option(PIXEL_ACCURACY "Enable pixel-accurate sprite rendering" ON)
 
 # --- Option for MP3 playback ---
-if(CB_APPLE_MOBILE)
-    # No mpg123 build for iOS/visionOS yet; WAV and YM custom music still work.
+if(CB_APPLE_MOBILE OR ANDROID)
+    # No mpg123 build for iOS/visionOS/Android yet; WAV and YM custom music still work.
     option(WITH_MP3 "Enable MP3 playback via mpg123" OFF)
 else()
     option(WITH_MP3 "Enable MP3 playback via mpg123" ON)
@@ -376,7 +376,15 @@ SOURCE_GROUP(src\\engine FILES ${src_engine})
 SOURCE_GROUP(src\\engine\\data FILES ${src_engine_data})
 SOURCE_GROUP(src\\engine\\audio FILES ${src_engine_audio})
 
-add_executable(cannonball-dx ${SRCS})
+if(ANDROID)
+    # SDL's activity loads the game as libmain.so (see platform/android/build.sh).
+    add_library(cannonball-dx SHARED ${SRCS}
+        "${main_cpp_base}/android/cabinet.hpp"
+        "${main_cpp_base}/android/cabinet.cpp")
+    set_target_properties(cannonball-dx PROPERTIES OUTPUT_NAME main)
+else()
+    add_executable(cannonball-dx ${SRCS})
+endif()
 
 # --- ZIP ROM support -----------------------------------------------------------
 # miniz is used only for reading ROMs directly from ZIP archives. Keep it pinned
@@ -454,6 +462,28 @@ if(CB_IOS)
     FetchContent_MakeAvailable(cannonball_sdl2 cannonball_tinyxml2)
     # SDL2main supplies main() and runs our (renamed) SDL_main inside UIKit.
     list(APPEND _SDL2_TARGETS SDL2::SDL2main SDL2::SDL2-static)
+    set(_TINYXML2_TARGET tinyxml2::tinyxml2)
+elseif(ANDROID)
+    # Android: no system packages, so build pinned SDL2 (shared: its Java side
+    # loads it) and tinyxml2.
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        cannonball_sdl2
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG release-2.32.10
+        GIT_SHALLOW TRUE
+    )
+    set(tinyxml2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        cannonball_tinyxml2
+        GIT_REPOSITORY https://github.com/leethomason/tinyxml2.git
+        GIT_TAG 11.0.0
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(cannonball_sdl2 cannonball_tinyxml2)
+    list(APPEND _SDL2_TARGETS SDL2::SDL2)
     set(_TINYXML2_TARGET tinyxml2::tinyxml2)
 elseif(CB_VISIONOS)
     # visionOS: SDL2 does not support it, SDL3 does. Build SDL3 as an embedded
@@ -619,6 +649,8 @@ elseif(APPLE AND NOT APPLE_USE_ANGLE)
 elseif(APPLE)
   # macOS with ANGLE: SDL loads libEGL/libGLESv2 at runtime; only headers are needed.
   target_compile_definitions(cannonball-dx PRIVATE CANNONBALL_USE_GLES)
+elseif(ANDROID)
+  target_link_libraries(cannonball-dx PRIVATE GLESv2 log)
 elseif(NOT WIN32)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(EGL    REQUIRED IMPORTED_TARGET egl)
@@ -651,12 +683,12 @@ target_link_libraries(cannonball-dx PRIVATE
   ${_TINYXML2_TARGET}
   $<$<PLATFORM_ID:Windows>:unofficial::angle::libEGL>
   $<$<PLATFORM_ID:Windows>:unofficial::angle::libGLESv2>
-  $<$<NOT:$<PLATFORM_ID:Windows,Darwin,iOS,visionOS>>:PkgConfig::EGL>
-  $<$<NOT:$<PLATFORM_ID:Windows,Darwin,iOS,visionOS>>:PkgConfig::GLESv2>
+  $<$<NOT:$<PLATFORM_ID:Windows,Darwin,iOS,visionOS,Android>>:PkgConfig::EGL>
+  $<$<NOT:$<PLATFORM_ID:Windows,Darwin,iOS,visionOS,Android>>:PkgConfig::GLESv2>
 )
 
 # --- Linux: udev for joystick hotplugging ---
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     find_library(UDEV_LIBRARY udev)
     if(UDEV_LIBRARY)
         target_link_libraries(cannonball-dx PRIVATE ${UDEV_LIBRARY})
@@ -848,7 +880,11 @@ if(APPLE AND NOT CB_APPLE_MOBILE AND NOT OpenMP_ROOT)
   endforeach()
 endif()
 # iOS/visionOS have no OpenMP runtime; omp_compat.hpp provides serial fallbacks.
-if(NOT CB_APPLE_MOBILE)
+if(ANDROID)
+    # Linked statically: the NDK's libomp.so would have to go in the APK.
+    target_compile_options(cannonball-dx PRIVATE -fopenmp)
+    target_link_options(cannonball-dx PRIVATE -fopenmp -static-openmp)
+elseif(NOT CB_APPLE_MOBILE)
     find_package(OpenMP)
 endif()
 if(OpenMP_CXX_FOUND)

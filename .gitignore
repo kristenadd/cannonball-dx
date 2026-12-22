@@ -4,3 +4,4 @@ build-macos/
 build-ios/
 apple-overrides.cmake
 build-visionos/
+build-android/

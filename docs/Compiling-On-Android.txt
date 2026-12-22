@@ -1,0 +1,77 @@
+CannonBall DX on Android (Arcade1Up Ridge Racer cabinet)
+========================================================
+
+The Android build is made for the Arcade1Up Ridge Racer cabinet: a 32-bit ARM APK (armeabi-v7a, Android 7 or
+later) that reads the cabinet's wheel, pedals, shifter and buttons directly. On other devices it runs with a
+keyboard only.
+
+
+Build
+-----
+You need the Android SDK with an NDK, build-tools and a platform, a JDK, CMake, Ninja and git. No Gradle.
+
+    platform/android/build.sh
+
+It writes build-android/CannonBallDX.apk, signed with the SDK's debug key. SDL2 and tinyxml2 are downloaded and
+built the first time. There is no MP3 support in this build; WAV and YM custom music works.
+
+
+Install
+-------
+    adb install -r build-android/CannonBallDX.apk
+    adb shell mkdir -p /sdcard/Android/data/io.github.cannonballdx/files/roms
+    adb push outrun.zip /sdcard/Android/data/io.github.cannonballdx/files/roms/
+
+config.xml and the scores are kept in the same "files" folder. Uninstalling the app deletes it, ROM included.
+
+
+Launch options
+--------------
+String extras of the launch intent. One that is left out gets its default, whatever the last launch used.
+
+    difficulty      easy, normal (default), hard, hardest     time allowed and traffic
+    free_play       1 (default), 0                            0: LIVE (or key 5) inserts a coin
+    timer           1 (default), 0                            0: no time limit
+    transmission    manual (default), auto
+
+    adb shell am start -n io.github.cannonballdx/.CannonBallActivity \
+        --es difficulty hard --es free_play 1 --es timer 0 --es transmission auto
+
+On the desktop builds the same options are -difficulty, -freeplay, -timer and -transmission.
+
+platform/android/gridstart/outrun.json is an entry with these options for the Grid Start front end. It goes in
+/sdcard/GridStart/systems/Outrun/ on the cabinet.
+
+
+Controls
+--------
+Only the cabinet's controls and a keyboard work. Gamepads, touch and mouse are ignored, and so are the
+D-pad and button events Android makes from the cabinet's own controls.
+
+    Cabinet             In the game                          In the frontend menu
+    Wheel               Steer (nothing else steers)          Change a value
+    Gas / brake         Gas / brake                          Accept / back
+    Lever down / up     High gear / low gear                 Down / up
+    START               Start                                Accept
+    LIVE                Insert a coin
+    VIEW                Next view (on the music screen:
+                        next game mode)
+    START + LIVE, 1 s   Quit                                 Quit
+
+    Keyboard            Default
+    Gas / brake         Left Ctrl / left Alt
+    Low / high gear     Space / left Shift
+    Start / coin        1 / 5
+    View / menu         Z / Tab (or F5)
+    Quit                Esc
+
+Left and Right never steer. The cabinet's firmware also keeps those two keys from every app, so use the wheel to
+change values in the menu.
+
+
+Notes
+-----
+- The cabinet only lets apps with targetSdkVersion 25 or lower read its controls: do not raise it.
+- Log: adb logcat -s CannonBall SDL
+- The game ends when it leaves the screen, so each launch starts fresh with its own options.
+- The wheel's force feedback is not supported.

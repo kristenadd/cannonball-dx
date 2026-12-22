@@ -22,6 +22,10 @@ public:
     const static uint8_t BRAKE_THRESHOLD3 = 0xC0;
     const static uint8_t BRAKE_THRESHOLD4 = 0xE0;
 
+    const static uint8_t STEERING_MIN = 0x48;
+    const static uint8_t STEERING_MAX = 0xB8;
+    const static uint8_t STEERING_CENTRE = 0x80;
+
     int8_t crash_input;
 
     // Acceleration Input
@@ -75,9 +79,6 @@ private:
     // Variables from original code
     // ------------------------------------------------------------------------
 
-    const static uint8_t STEERING_MIN = 0x48;
-    const static uint8_t STEERING_MAX = 0xB8;
-    const static uint8_t STEERING_CENTRE = 0x80;
     
     // Current steering value
     int16_t steering_old;
